@@ -1,0 +1,181 @@
+name: Update stat cards
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/cards.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate stats and languages cards
+        env:
+          USER_NAME: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import html
+          import json
+          import os
+          import urllib.request
+
+          USER = os.environ["USER_NAME"]
+          TOKEN = os.environ.get("GITHUB_TOKEN", "")
+          API = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+          GQL = os.environ.get("GITHUB_GRAPHQL_URL", API + "/graphql")
+          FONT = "Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif"
+
+
+          def call(url, data=None):
+              headers = {"Accept": "application/vnd.github+json", "User-Agent": "profile-cards"}
+              if TOKEN:
+                  headers["Authorization"] = "Bearer " + TOKEN
+              body = None
+              if data is not None:
+                  body = json.dumps(data).encode()
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=body, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.load(resp)
+
+
+          # ---------------------------------------------------------------- data
+          user = call(f"{API}/users/{USER}")
+
+          repos, page = [], 1
+          while page <= 10:
+              chunk = call(f"{API}/users/{USER}/repos?per_page=100&type=owner&page={page}")
+              repos += chunk
+              if len(chunk) < 100:
+                  break
+              page += 1
+          own = [r for r in repos if not r.get("fork")]
+          stars = sum(r.get("stargazers_count", 0) for r in own)
+
+          langs = {}
+          for r in own:
+              try:
+                  for name, size in call(f"{API}/repos/{USER}/{r['name']}/languages").items():
+                      langs[name] = langs.get(name, 0) + size
+              except Exception as exc:
+                  print("languages failed for", r["name"], exc)
+
+          contrib = None
+          try:
+              query = (
+                  "query($login:String!){user(login:$login){contributionsCollection{"
+                  "totalCommitContributions totalIssueContributions totalPullRequestContributions "
+                  "contributionCalendar{totalContributions}}}}"
+              )
+              res = call(GQL, {"query": query, "variables": {"login": USER}})
+              contrib = res["data"]["user"]["contributionsCollection"]
+          except Exception as exc:
+              print("graphql failed, contribution tiles will show a dash:", exc)
+
+
+          def fmt(n):
+              if not isinstance(n, int):
+                  return "-"
+              return f"{n / 1000:.1f}k" if n >= 10000 else f"{n:,}"
+
+
+          # ---------------------------------------------------------------- svg frame
+          def frame(title, body, label):
+              return f"""<svg xmlns="http://www.w3.org/2000/svg" width="495" height="195" viewBox="0 0 495 195" role="img" aria-label="{html.escape(label)}">
+          <defs>
+          <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00f5d4"/><stop offset="0.5" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f15bb5"/></linearGradient>
+          <radialGradient id="halo"><stop offset="0" stop-color="#7b2ff7" stop-opacity=".30"/><stop offset="1" stop-color="#7b2ff7" stop-opacity="0"/></radialGradient>
+          <clipPath id="card"><rect width="495" height="195" rx="14"/></clipPath>
+          </defs>
+          <g clip-path="url(#card)">
+          <rect width="495" height="195" fill="#0d1117"/>
+          <circle cx="440" cy="185" r="150" fill="url(#halo)"/>
+          <text x="25" y="36" font-family="{FONT}" font-size="17" font-weight="700" fill="url(#ink)">{html.escape(title)}</text>
+          {body}
+          </g>
+          <rect x=".75" y=".75" width="493.5" height="193.5" rx="13.5" fill="none" stroke="url(#ink)" stroke-width="1.5"/>
+          </svg>
+          """
+
+
+          # ---------------------------------------------------------------- stats card
+          tiles = [
+              ("Stars earned", stars),
+              ("Contributions, 12 mo", contrib["contributionCalendar"]["totalContributions"] if contrib else None),
+              ("Commits, 12 mo", contrib["totalCommitContributions"] if contrib else None),
+              ("Pull requests, 12 mo", contrib["totalPullRequestContributions"] if contrib else None),
+              ("Public repos", user.get("public_repos", 0)),
+              ("Followers", user.get("followers", 0)),
+          ]
+          body = '<g><animate attributeName="opacity" from="0" to="1" dur="0.8s" fill="freeze"/>'
+          for i, (label, value) in enumerate(tiles):
+              x = 25 + (i % 3) * 150
+              y = 82 + (i // 3) * 62
+              body += (
+                  f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="28" font-weight="800" fill="#ffffff">{fmt(value)}</text>'
+                  f'<text x="{x}" y="{y + 20}" font-family="{FONT}" font-size="12" fill="#8b949e">{html.escape(label)}</text>'
+              )
+          body += "</g>"
+
+          os.makedirs("profile", exist_ok=True)
+          with open("profile/stats.svg", "w", encoding="utf-8") as f:
+              f.write(frame(f"{USER} / GitHub stats", body, f"GitHub stats for {USER}"))
+
+          # ---------------------------------------------------------------- languages card
+          palette = ["#00f5d4", "#7b2ff7", "#f15bb5", "#ffd166", "#79c0ff", "#3fb950"]
+          total = sum(langs.values())
+          top = sorted(langs.items(), key=lambda kv: -kv[1])[:6]
+
+          if total == 0:
+              body = (
+                  f'<text x="25" y="100" font-family="{FONT}" font-size="15" fill="#c9d1d9">No language data yet</text>'
+                  f'<text x="25" y="124" font-family="{FONT}" font-size="12" fill="#8b949e">Push some code and this card fills in on the next run.</text>'
+              )
+          else:
+              bar, x = "", 25.0
+              for i, (name, size) in enumerate(top):
+                  w = 445.0 * size / total
+                  bar += f'<rect x="{x:.1f}" y="52" width="{w + 0.5:.1f}" height="12" fill="{palette[i]}"/>'
+                  x += w
+              if x < 469:
+                  bar += f'<rect x="{x:.1f}" y="52" width="{470 - x:.1f}" height="12" fill="#484f58"/>'
+              legend = ""
+              for i, (name, size) in enumerate(top):
+                  lx = 25 + (i // 3) * 225
+                  ly = 104 + (i % 3) * 28
+                  short = name if len(name) <= 16 else name[:15] + "..."
+                  legend += (
+                      f'<circle cx="{lx + 5}" cy="{ly - 4}" r="5" fill="{palette[i]}"/>'
+                      f'<text x="{lx + 18}" y="{ly}" font-family="{FONT}" font-size="14" fill="#e6edf3">{html.escape(short)}</text>'
+                      f'<text x="{lx + 195}" y="{ly}" text-anchor="end" font-family="{FONT}" font-size="13" fill="#8b949e">{100 * size / total:.1f}%</text>'
+                  )
+              body = (
+                  '<defs><clipPath id="pill"><rect x="25" y="52" width="445" height="12" rx="6"/></clipPath>'
+                  '<clipPath id="reveal"><rect x="25" y="48" width="0" height="20"><animate attributeName="width" from="0" to="445" dur="1.2s" fill="freeze"/></rect></clipPath></defs>'
+                  f'<g clip-path="url(#pill)"><g clip-path="url(#reveal)">{bar}</g></g>'
+                  f'<g><animate attributeName="opacity" from="0" to="1" dur="0.8s" fill="freeze"/>{legend}</g>'
+              )
+
+          with open("profile/top-langs.svg", "w", encoding="utf-8") as f:
+              f.write(frame("Top languages", body, f"Top languages for {USER}"))
+
+          print("stars", stars, "| languages", [n for n, _ in top], "| contributions", bool(contrib))
+          PY
+
+      - name: Commit cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/*.svg
+          git diff --cached --quiet && exit 0
+          git commit -m "Update stat cards"
+          git push
