@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="495" height="195" viewBox="0 0 495 195" role="img" aria-label="GitHub stats for aniket636">
+<defs>
+<linearGradient id="ink" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00f5d4"/><stop offset="0.5" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f15bb5"/></linearGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="#7b2ff7" stop-opacity=".30"/><stop offset="1" stop-color="#7b2ff7" stop-opacity="0"/></radialGradient>
+<clipPath id="card"><rect width="495" height="195" rx="14"/></clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect width="495" height="195" fill="#0d1117"/>
+<circle cx="440" cy="185" r="150" fill="url(#halo)"/>
+<text x="25" y="36" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="url(#ink)">aniket636 / GitHub stats</text>
+<g><animate attributeName="opacity" from="0" to="1" dur="0.8s" fill="freeze"/><text x="25" y="82" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#ffffff">0</text><text x="25" y="102" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">Stars earned</text><text x="175" y="82" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#ffffff">27</text><text x="175" y="102" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">Contributions, 12 mo</text><text x="325" y="82" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#ffffff">21</text><text x="325" y="102" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">Commits, 12 mo</text><text x="25" y="144" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#ffffff">0</text><text x="25" y="164" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">Pull requests, 12 mo</text><text x="175" y="144" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#ffffff">11</text><text x="175" y="164" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">Public repos</text><text x="325" y="144" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#ffffff">1</text><text x="325" y="164" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">Followers</text></g>
+</g>
+<rect x=".75" y=".75" width="493.5" height="193.5" rx="13.5" fill="none" stroke="url(#ink)" stroke-width="1.5"/>
+</svg>
